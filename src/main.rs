@@ -1,3 +1,4 @@
+use inquire::formatter::StringFormatter;
 use inquire::{
     CustomType, formatter::DEFAULT_STRING_FORMATTER, parser::DEFAULT_BOOL_PARSER,
     validator::CustomTypeValidator,
@@ -6,20 +7,20 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 fn main() {
-    // let premise = CustomType::<Premise>::new("Please supply a statement").prompt();
-    let premise = Premise::from_str("All beasts are mine");
+    // let premise = CustomType::<Statement>::new("Please supply a statement").prompt();
+    let premise = Statement::from_str("All beasts are mine");
     println!("you typed {}", premise.unwrap())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Premise {
+struct Statement {
     subject: String,
     predicate: String,
     form: Form,
 }
 
 // TODO - show intended usage message on error
-impl FromStr for Premise {
+impl FromStr for Statement {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -63,7 +64,7 @@ impl FromStr for Premise {
 
         println!("{subject} {predicate}");
 
-        Ok(Premise {
+        Ok(Statement {
             subject,
             predicate,
             form,
@@ -71,7 +72,7 @@ impl FromStr for Premise {
     }
 }
 
-impl Display for Premise {
+impl Display for Statement {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         let (quantifier, negation) = match self.form {
             Form::A => ("All", ""),
@@ -94,4 +95,116 @@ enum Form {
     O,
     E,
     I,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Syllogism {
+    major_premise: Statement,
+    minor_premise: Statement,
+    conclusion: Statement,
+}
+
+impl Syllogism {
+    fn from_standard_form_premises(
+        major_premise: Statement,
+        minor_premise: Statement,
+    ) -> Result<Syllogism, String> {
+        let figure = if major_premise.subject == minor_premise.subject {
+            2
+        } else if major_premise.subject == minor_premise.predicate {
+            1
+        } else if major_premise.predicate == minor_premise.subject {
+            4
+        } else if major_premise.predicate == minor_premise.predicate {
+            3
+        } else {
+            return Err("Your premises are not connected!".to_owned());
+        };
+
+        // TODO - add the conditinally valid patterns, this program is named Aristotle, after all
+        let conclusion = match (figure, &major_premise.form, &minor_premise.form) {
+            (1, Form::A, Form::A) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::A,
+            },
+            (1, Form::E, Form::A) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::E,
+            },
+            (1, Form::A, Form::I) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::I,
+            },
+            (1, Form::E, Form::I) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::O,
+            },
+            (2, Form::E, Form::A) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::E,
+            },
+            (2, Form::A, Form::E) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::E,
+            },
+            (2, Form::E, Form::I) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::O,
+            },
+            (2, Form::A, Form::O) => Statement {
+                subject: minor_premise.subject.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::O,
+            },
+            (3, Form::I, Form::A) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::I,
+            },
+            (3, Form::A, Form::I) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::I,
+            },
+            (3, Form::O, Form::A) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::O,
+            },
+            (3, Form::E, Form::I) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.predicate.clone(),
+                form: Form::O,
+            },
+            (4, Form::A, Form::E) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::E,
+            },
+            (4, Form::I, Form::A) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::I,
+            },
+            (4, Form::E, Form::I) => Statement {
+                subject: minor_premise.predicate.clone(),
+                predicate: major_premise.subject.clone(),
+                form: Form::O,
+            },
+            _ => return Err("Your premises dont.clone() allow for a valid conclusion".to_owned()),
+        };
+
+        Ok(Syllogism {
+            major_premise,
+            minor_premise,
+            conclusion,
+        })
+    }
 }
